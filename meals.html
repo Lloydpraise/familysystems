@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Family Meal Hub</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-init.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"/>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #0f1115; color: white; touch-action: pan-y; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background-color: #1a1d23; }
+        ::-webkit-scrollbar-thumb { background-color: #374151; border-radius: 4px; }
+        
+        /* Sidebar & Transitions */
+        .sidebar { transition: transform 0.3s ease-in-out; }
+        .sidebar-closed { transform: translateX(-100%); }
+        .sidebar-open { transform: translateX(0); }
+        .hidden-force { display: none !important; }
+        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Form Elements */
+        input, select, textarea { background-color: #0f1115; border: 1px solid #2b2f3a; color: white; border-radius: 0.5rem; padding: 0.75rem; width: 100%; outline: none; }
+        input:focus, select:focus { border-color: #a855f7; }
+
+        /* Grid for Monthly View */
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+
+        /* Sidebar Active Link */
+        .nav-item.active-nav { background-color: rgba(124, 58, 237, 0.1); color: #a78bfa; border-right: 3px solid #7c3aed; }
+        /* Hub dropdown */
+        .hub-dropdown-menu { min-width: 10rem; }
+        .hub-dropdown-menu a { display: block; padding: 0.5rem 1rem; color: white; text-decoration: none; }
+        .hub-dropdown-menu a:hover { background-color: rgba(16,185,129,0.06); }
+        @media (min-width: 768px) {
+            .sidebar-closed { transform: translateX(0); }
+            .calendar-grid { gap: 8px; }
+        }
+    </style>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0f1115">
+</head>
+<body class="overflow-hidden flex h-screen relative">
+
+    <div id="mobile-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-black/80 z-40 hidden md:hidden"></div>
+
+    <aside id="sidebar" class="sidebar sidebar-closed fixed md:relative w-64 h-full bg-[#14161a] border-r border-[#2b2f3a] flex flex-col z-50 pt-16 md:pt-0">
+        <div class="p-6 flex items-center gap-3 border-b border-[#2b2f3a] md:border-none">
+            <div class="w-8 h-8 bg-green-600 rounded-lg flex items-center justify-center">
+                <i class="fa-solid fa-utensils text-white text-sm"></i>
+            </div>
+            <div class="relative">
+                <button id="hub-button" onclick="toggleHubDropdown()" class="flex items-center gap-2 font-bold text-lg tracking-tight bg-transparent">
+                    <span id="hub-label">Meal Hub</span>
+                    <i id="hub-chevron" class="fa-solid fa-chevron-down text-white/60 text-xs"></i>
+                </button>
+                <div id="hub-dropdown-menu" class="hub-dropdown-menu hidden absolute left-0 mt-2 w-44 bg-[#1a1d23] border border-[#2b2f3a] rounded-lg shadow-lg overflow-hidden z-50">
+                    <a href="finances.html">Financial Hub</a>
+                    <a href="meals.html">Meals Hub</a>
+                </div>
+            </div>
+            <button onclick="toggleSidebar()" class="md:hidden ml-auto text-white/50"><i class="fa-solid fa-times"></i></button>
+        </div>
+
+        <nav class="flex-1 px-4 space-y-2 overflow-y-auto mt-4">
+            <button onclick="router('plan')" id="nav-plan" class="nav-item w-full flex items-center gap-3 px-4 py-3 text-white/70 hover:text-white rounded-xl transition-colors text-left active-nav">
+                <i class="fa-solid fa-calendar-week w-5"></i> Planner
+            </button>
+            <button onclick="router('recipes')" id="nav-recipes" class="nav-item w-full flex items-center gap-3 px-4 py-3 text-white/70 hover:text-white rounded-xl transition-colors text-left">
+                <i class="fa-solid fa-book-open w-5"></i> Recipe Book
+            </button>
+            <button onclick="router('pantry')" id="nav-pantry" class="nav-item w-full flex items-center gap-3 px-4 py-3 text-white/70 hover:text-white rounded-xl transition-colors text-left">
+                <i class="fa-solid fa-box-open w-5"></i> Pantry
+            </button>
+            <button onclick="router('shop')" id="nav-shop" class="nav-item w-full flex items-center gap-3 px-4 py-3 text-white/70 hover:text-white rounded-xl transition-colors text-left">
+                <i class="fa-solid fa-cart-shopping w-5"></i> Shopping List
+            </button>
+            <button onclick="router('settings')" id="nav-settings" class="nav-item w-full flex items-center gap-3 px-4 py-3 text-white/70 hover:text-white rounded-xl transition-colors text-left">
+                <i class="fa-solid fa-sliders w-5"></i> Settings
+            </button>
+        </nav>
+    </aside>
+
+    <main class="flex-1 overflow-y-auto bg-[#0f1115] relative w-full">
+        
+        <header class="flex flex-col md:flex-row md:items-center justify-between p-4 md:p-6 sticky top-0 bg-[#0f1115]/95 backdrop-blur z-30 border-b border-[#2b2f3a] gap-4">
+            <div class="flex items-center gap-4">
+                <button onclick="toggleSidebar()" class="md:hidden text-white/70 hover:text-white"><i class="fa-solid fa-bars text-xl"></i></button>
+                
+                <div class="relative">
+                    <select id="view-mode-selector" onchange="changeViewMode(this.value)" class="appearance-none bg-[#1a1d23] border border-[#2b2f3a] text-white font-bold py-2 pl-4 pr-8 rounded-lg cursor-pointer focus:border-purple-500">
+                        <option value="week">Weekly View</option>
+                        <option value="month">Monthly View</option>
+                    </select>
+                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-white/50">
+                        <i class="fa-solid fa-chevron-down text-xs"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between md:justify-center gap-4 bg-[#1a1d23] p-1 rounded-lg border border-[#2b2f3a] w-full md:w-auto">
+                <button onclick="navigate(-1)" class="w-8 h-8 flex items-center justify-center hover:bg-white/5 rounded text-white/70"><i class="fa-solid fa-chevron-left"></i></button>
+                <span id="current-date-range" class="text-sm font-bold w-48 text-center">...</span>
+                <button onclick="navigate(1)" class="w-8 h-8 flex items-center justify-center hover:bg-white/5 rounded text-white/70"><i class="fa-solid fa-chevron-right"></i></button>
+            </div>
+
+            <div class="flex items-center gap-3 hidden md:flex">
+                <div class="text-right">
+                    <div class="text-xs text-white/50 uppercase font-bold" id="budget-label">Weekly Budget</div>
+                    <div class="text-lg font-bold text-green-400" id="header-cost">KES 0</div>
+                </div>
+                <div class="relative w-10 h-10 flex items-center justify-center rounded-full border-4 border-[#2b2f3a]" id="budget-circle">
+                    <i class="fa-solid fa-wallet text-xs"></i>
+                </div>
+            </div>
+        </header>
+
+        <div class="p-4 md:p-8 pb-24">
+            
+            <div id="view-plan" class="view-section fade-in">
+                <div class="md:hidden card p-4 mb-4 bg-gradient-to-r from-[#1a1d23] to-[#14161a]">
+                    <div class="flex justify-between items-end mb-2">
+                        <div>
+                            <div class="text-white/50 text-xs" id="mob-budget-label">Weekly Budget</div>
+                            <div class="text-xl font-bold mt-1">KES <span id="budget-display">5,000</span></div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-white/50 text-xs">Spent</div>
+                            <div class="text-lg font-bold text-green-400 mt-1" id="projected-cost">KES 0</div>
+                        </div>
+                    </div>
+                    <div class="w-full bg-[#2b2f3a] h-2 rounded-full overflow-hidden">
+                        <div id="budget-bar" class="h-full bg-purple-600 transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div id="swipe-zone" class="min-h-[500px]">
+                    <div id="week-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+                    
+                    <div id="month-grid" class="hidden-force">
+                        <div class="grid grid-cols-7 mb-2 text-center text-xs font-bold text-white/40 uppercase tracking-wider">
+                            <div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div>
+                        </div>
+                        <div id="month-days" class="calendar-grid"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-recipes" class="view-section hidden-force fade-in">
+                <div class="flex justify-between mb-6">
+                    <input type="text" id="recipe-search" onkeyup="renderRecipes()" placeholder="Search recipes..." class="w-2/3 md:w-1/3 !py-2 !px-4">
+                    <button onclick="modals.open('recipe')" class="bg-purple-600 hover:bg-purple-500 px-4 py-2 rounded-lg font-bold text-sm">
+                        <i class="fa-solid fa-plus mr-1"></i> Add
+                    </button>
+                </div>
+                <div id="recipe-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+            </div>
+
+            <div id="view-pantry" class="view-section hidden-force fade-in">
+                <div class="card p-6">
+                    <div class="flex gap-2 mb-6">
+                        <input type="text" id="pantry-input" placeholder="Add item (e.g. 5kg Rice)">
+                        <button onclick="addItem('pantry')" class="bg-green-600 px-6 rounded-lg font-bold"><i class="fa-solid fa-plus"></i></button>
+                    </div>
+                    <div id="pantry-list" class="space-y-2"></div>
+                </div>
+            </div>
+
+            <div id="view-shop" class="view-section hidden-force fade-in">
+                 <div class="card p-6">
+                    <div class="flex gap-2 mb-6">
+                        <input type="text" id="shop-input" placeholder="Add to list...">
+                        <button onclick="addItem('shop')" class="bg-purple-600 px-6 rounded-lg font-bold"><i class="fa-solid fa-plus"></i></button>
+                    </div>
+                    <div class="flex justify-between items-center mb-4 text-xs uppercase text-white/40 font-bold">
+                        <span>Items Needed</span>
+                        <button onclick="clearShop()" class="text-red-500 hover:text-red-400">Clear Checked</button>
+                    </div>
+                    <div id="shop-list" class="space-y-2"></div>
+                </div>
+            </div>
+
+            <div id="view-settings" class="view-section hidden-force fade-in">
+                <div class="card p-6 max-w-md">
+                    <h3 class="font-bold mb-4">Budgets</h3>
+                    <label class="block text-sm text-white/50 mb-2">Weekly Budget Cap (KES)</label>
+                    <input type="number" id="setting-budget-week" class="mb-4">
+                    
+                    <label class="block text-sm text-white/50 mb-2">Monthly Budget Cap (KES)</label>
+                    <input type="number" id="setting-budget-month" class="mb-4">
+                    
+                    <button onclick="saveSettings()" class="bg-purple-600 w-full py-2 rounded-lg font-bold">Save Settings</button>
+                </div>
+                
+                <div class="mt-8">
+                    <button onclick="resetData()" class="text-red-500 text-sm hover:underline">Reset All Data</button>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <div id="modal-overlay" class="fixed inset-0 bg-black/80 z-[60] hidden flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-[#1a1d23] w-full max-w-md rounded-2xl border border-[#2b2f3a] p-6 relative shadow-2xl max-h-[90vh] overflow-y-auto">
+            <button onclick="modals.close()" class="absolute top-4 right-4 text-white/30 hover:text-white"><i class="fa-solid fa-times"></i></button>
+            <h3 id="modal-title" class="text-xl font-bold mb-4">Title</h3>
+            <div id="modal-content"></div>
+        </div>
+    </div>
+
+<script>
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js');
+    }
+</script>
+
+<script>
+    // --- SUPABASE ALREADY INITIALIZED IN supabase-init.js ---
+    // supabase is now available globally without re-initialization
+
+    // Local "Cache" DB
+    let db = {
+        recipes: [],
+        // `plan` is an object keyed by date (YYYY-MM-DD) -> { breakfast, lunch, dinner }
+        plan: {},
+        pantry: [],
+        shop: [],
+        settings: { weeklyBudget: 5000, monthlyBudget: 20000 } // Keep local for now
+    };
+
+    // Ensure expected shapes for older saved data
+    function ensureDBDefaults() {
+        db.recipes = Array.isArray(db.recipes) ? db.recipes : [];
+        db.plan = db.plan || {};
+        db.pantry = Array.isArray(db.pantry) ? db.pantry : [];
+        db.shop = Array.isArray(db.shop) ? db.shop : [];
+        db.settings = db.settings || { weeklyBudget: 5000, monthlyBudget: 20000 };
+    }
+
+    // Central save helper used across the file
+    function saveDB() {
+        saveLocal();
+        try {
+            // Re-render current view
+            if (document.getElementById('view-plan') && !document.getElementById('view-plan').classList.contains('hidden-force')) renderPlanner();
+            if (document.getElementById('view-recipes') && !document.getElementById('view-recipes').classList.contains('hidden-force')) renderRecipes();
+            renderList('pantry');
+            renderList('shop');
+        } catch (e) { console.warn('render after saveDB failed', e); }
+    }
+
+    // --- NAVIGATION (DEFINED EARLY - USED BY HTML BUTTONS) ---
+    function router(viewId) {
+        document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden-force'));
+        document.getElementById(`view-${viewId}`).classList.remove('hidden-force');
+        
+        document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active-nav'));
+        document.getElementById(`nav-${viewId}`).classList.add('active-nav');
+        
+        if(window.innerWidth < 768) {
+            document.getElementById('sidebar').classList.add('sidebar-closed');
+            document.getElementById('sidebar').classList.remove('sidebar-open');
+            document.getElementById('mobile-overlay').classList.add('hidden');
+        }
+
+        if(viewId === 'plan') renderPlanner();
+        if(viewId === 'recipes') renderRecipes();
+        if(viewId === 'pantry') renderList('pantry');
+        if(viewId === 'shop') renderList('shop');
+        if(viewId === 'settings') {
+            document.getElementById('setting-budget-week').value = db.settings.weeklyBudget;
+            document.getElementById('setting-budget-month').value = db.settings.monthlyBudget;
+        }
+    }
+
+    // Hub dropdown handlers (top-left nav between hubs)
+    function toggleHubDropdown() {
+        const menu = document.getElementById('hub-dropdown-menu');
+        if (!menu) return;
+        menu.classList.toggle('hidden');
+    }
+
+    document.addEventListener('click', function(e) {
+        const btn = document.getElementById('hub-button');
+        const menu = document.getElementById('hub-dropdown-menu');
+        if (!btn || !menu) return;
+        if (!btn.contains(e.target) && !menu.contains(e.target)) menu.classList.add('hidden');
+    });
+
+    // --- SYNC ENGINE ---
+    async function initSync() {
+        // 1. Load Local Cache
+        const localData = localStorage.getItem('mealDB');
+        if (localData) {
+            try { db = JSON.parse(localData); } catch(e) { console.warn('Invalid mealDB, using defaults', e); }
+            ensureDBDefaults();
+            // Render immediately with cache
+            renderList('pantry');
+            renderList('shop');
+            if(typeof renderPlanner === 'function') renderPlanner(); 
+            if(typeof renderRecipes === 'function') renderRecipes(); 
+        }
+
+        // 2. Fetch from Supabase
+        // Wait for supabase client to be ready
+        let attempts = 0;
+        while (!window.supabaseClient && attempts < 50) {
+            await new Promise(resolve => setTimeout(resolve, 100));
+            attempts++;
+        }
+        
+        if (!window.supabaseClient) {
+            console.warn('Supabase client not available');
+            return;
+        }
+
+        const [rec, plans, pantry, shop] = await Promise.all([
+            window.supabaseClient.from('meal_recipes').select('*'),
+            window.supabaseClient.from('meal_plans').select('*'),
+            window.supabaseClient.from('meal_pantry').select('*'),
+            window.supabaseClient.from('meal_shopping').select('*')
+        ]);
+
+        // Update Local DB
+        if (rec && rec.data) db.recipes = rec.data;
+        // Map plans array into an object keyed by date -> { breakfast, lunch, dinner }
+        if (plans && plans.data) {
+            db.plan = {};
+            plans.data.forEach(p => {
+                // Expecting fields: date, breakfast, lunch, dinner (may be null)
+                const key = p.date || p.plan_date || p.day;
+                if (!key) return;
+                db.plan[key] = {
+                    breakfast: p.breakfast ?? null,
+                    lunch: p.lunch ?? null,
+                    dinner: p.dinner ?? null
+                };
+            });
+        }
+        if (pantry && pantry.data) db.pantry = pantry.data.map(i => ({ text: i.item_name, checked: false, id: i.id })); 
+        if (shop && shop.data) db.shop = shop.data.map(i => ({ text: i.item_name, checked: i.is_checked, id: i.id }));
+
+        ensureDBDefaults();
+
+        saveLocal();
+        
+        // Re-render fresh data
+        renderList('pantry');
+        renderList('shop');
+        if(typeof renderPlanner === 'function') renderPlanner(); 
+        if(typeof renderRecipes === 'function') renderRecipes();
+    }
+
+    function saveLocal() {
+        localStorage.setItem('mealDB', JSON.stringify(db));
+    }
+
+    // Helpers
+    async function sendToSupabase(table, data) {
+        if (!window.supabaseClient) return;
+        await window.supabaseClient.from(table).upsert(data);
+    }
+
+    async function deleteFromSupabase(table, id) {
+        if (!window.supabaseClient || !id) return;
+        await window.supabaseClient.from(table).delete().eq('id', id);
+    }
+
+    // --- SWIPE LOGIC ---
+    let touchStartX = 0;
+    const swipeZone = document.getElementById('swipe-zone');
+    
+    if (swipeZone) {
+        swipeZone.addEventListener('touchstart', e => { touchStartX = e.changedTouches[0].screenX; });
+        swipeZone.addEventListener('touchend', e => {
+            let touchEndX = e.changedTouches[0].screenX;
+            handleSwipe(touchStartX, touchEndX);
+        });
+    }
+
+    function handleSwipe(start, end) {
+        if (start - end > 50) navigate(1); // Swipe Left -> Next
+        if (end - start > 50) navigate(-1); // Swipe Right -> Prev
+    }
+
+    function toggleSidebar() {
+        const sb = document.getElementById('sidebar');
+        const ov = document.getElementById('mobile-overlay');
+        if (sb.classList.contains('sidebar-closed')) {
+            sb.classList.remove('sidebar-closed');
+            sb.classList.add('sidebar-open');
+            ov.classList.remove('hidden');
+        } else {
+            sb.classList.add('sidebar-closed');
+            sb.classList.remove('sidebar-open');
+            ov.classList.add('hidden');
+        }
+    }
+
+    // Ensure pointerDate and currentView default values
+    let pointerDate = new Date();
+    let currentView = 'week';
+
+    function changeViewMode(mode) {
+        currentView = mode;
+        renderPlanner();
+    }
+
+    function navigate(direction) {
+        if (currentView === 'week') {
+            pointerDate.setDate(pointerDate.getDate() + (direction * 7));
+        } else {
+            pointerDate.setMonth(pointerDate.getMonth() + direction);
+        }
+        renderPlanner();
+    }
+
+    // --- PLANNER RENDER LOGIC ---
+    function renderPlanner() {
+        const weekGrid = document.getElementById('week-grid');
+        const monthGrid = document.getElementById('month-grid');
+        const rangeDisplay = document.getElementById('current-date-range');
+
+        // Logic to get the Start of the Week (Monday)
+        const d = new Date(pointerDate);
+        const day = d.getDay();
+        const diff = d.getDate() - day + (day == 0 ? -6 : 1); // Adjust when day is sunday
+        const startOfWeek = new Date(d.setDate(diff));
+
+        if (currentView === 'week') {
+            weekGrid.classList.remove('hidden-force');
+            monthGrid.classList.add('hidden-force');
+            
+            // Set Header Text
+            const endOfWeek = new Date(startOfWeek);
+            endOfWeek.setDate(endOfWeek.getDate() + 6);
+            
+            const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+            rangeDisplay.innerText = `${startOfWeek.getDate()} ${monthNames[startOfWeek.getMonth()]} - ${endOfWeek.getDate()} ${monthNames[endOfWeek.getMonth()]}`;
+
+            // Render 7 Cards
+            weekGrid.innerHTML = '';
+            for(let i=0; i<7; i++) {
+                const curr = new Date(startOfWeek);
+                curr.setDate(startOfWeek.getDate() + i);
+                const dateKey = curr.toISOString().split('T')[0];
+                const dayName = curr.toLocaleDateString('en-US', { weekday: 'long' });
+                const isToday = dateKey === new Date().toISOString().split('T')[0];
+
+                const dayPlan = db.plan[dateKey] || { breakfast: null, lunch: null, dinner: null };
+                const getR = (id) => db.recipes.find(r => r.id == id);
+                
+                weekGrid.innerHTML += `
+                    <div class="card p-4 flex flex-col gap-2 relative overflow-hidden ${isToday ? 'border-purple-500 border-2 bg-purple-900/10' : ''}">
+                        <div class="flex justify-between items-center mb-2 pb-2 border-b border-white/5">
+                            <div>
+                                <h3 class="font-bold ${isToday ? 'text-purple-400' : 'text-white'}">${dayName}</h3>
+                                <div class="text-xs text-white/40">Week ${getWeekNumber(curr)} • ${curr.getDate()} ${monthNames[curr.getMonth()]}</div>
+                            </div>
+                            ${isToday ? '<span class="text-[10px] bg-purple-600 px-2 py-0.5 rounded-full font-bold">TODAY</span>' : ''}
+                        </div>
+                        
+                        ${renderSlot(dateKey, 'breakfast', dayPlan.breakfast, 'orange')}
+                        ${renderSlot(dateKey, 'lunch', dayPlan.lunch, 'green')}
+                        ${renderSlot(dateKey, 'dinner', dayPlan.dinner, 'blue')}
+                    </div>
+                `;
+            }
+        } else {
+            // MONTH VIEW
+            weekGrid.classList.add('hidden-force');
+            monthGrid.classList.remove('hidden-force');
+            
+            const year = pointerDate.getFullYear();
+            const month = pointerDate.getMonth();
+            const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+            rangeDisplay.innerText = `${monthNames[month]} ${year}`;
+
+            const daysContainer = document.getElementById('month-days');
+            daysContainer.innerHTML = '';
+
+            const firstDay = new Date(year, month, 1);
+            const lastDay = new Date(year, month + 1, 0);
+            
+            // Padding for empty cells before 1st of month (Monday start)
+            let startDay = firstDay.getDay(); 
+            if (startDay === 0) startDay = 7; // Make Sunday 7
+            
+            for (let i = 1; i < startDay; i++) {
+                daysContainer.innerHTML += `<div class="h-24 md:h-32 bg-[#14161a] border border-[#2b2f3a] rounded opacity-30"></div>`;
+            }
+
+            // Days
+            let currentWeekCost = 0;
+            let dayCounter = 1; // Track day of week for row calculation
+
+            for (let i = 1; i <= lastDay.getDate(); i++) {
+                const curr = new Date(year, month, i);
+                const dateKey = curr.toISOString().split('T')[0];
+                const dayPlan = db.plan[dateKey];
+                const today = new Date();
+                const todayDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+                const isPast = curr < todayDate;
+                
+                let dailyCost = 0;
+                let dots = '';
+                
+                if(dayPlan) {
+                    ['breakfast', 'lunch', 'dinner'].forEach(slot => {
+                        if(dayPlan[slot]) {
+                            const r = db.recipes.find(x => x.id == dayPlan[slot]);
+                            if(r) {
+                                dailyCost += r.cost;
+                                // Simple colored dot for meal
+                                const color = slot === 'breakfast' ? 'bg-orange-500' : slot === 'lunch' ? 'bg-green-500' : 'bg-blue-500';
+                                dots += `<div class="w-2 h-2 rounded-full ${color}"></div>`;
+                            }
+                        }
+                    });
+                }
+                
+                // Add to weekly tracker
+                currentWeekCost += dailyCost;
+
+                // Create Cell
+                const cell = document.createElement('div');
+                cell.className = `h-24 md:h-32 border border-[#2b2f3a] rounded p-2 relative flex flex-col justify-between hover:border-purple-500/50 transition-colors ${isPast ? 'bg-[#14161a] opacity-60' : 'bg-[#1a1d23] cursor-pointer'}`;
+                cell.onclick = () => { if(!isPast) openDayOverview(dateKey); };
+
+                cell.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <span class="font-bold text-sm ${dateKey === new Date().toISOString().split('T')[0] ? 'text-orange-400 bg-orange-900/20 px-1.5 rounded' : 'text-white/70'}">${i}</span>
+                        ${dailyCost > 0 ? `<span class="text-[10px] text-green-400">KES ${dailyCost}</span>` : ''}
+                    </div>
+                    <div class="flex gap-1 flex-wrap mt-1">${dots}</div>
+                `;
+                
+                // If it's Sunday (end of row) or Last Day of Month, append week summary
+                const dayOfWeek = curr.getDay(); // 0 is Sunday
+                if (dayOfWeek === 0 || i === lastDay.getDate()) {
+                    cell.innerHTML += `<div class="absolute bottom-1 right-1 bg-white/5 text-[9px] px-1 rounded text-white/40">Wk Total: ${currentWeekCost}</div>`;
+                    currentWeekCost = 0; // Reset for next row
+                }
+
+                daysContainer.appendChild(cell);
+            }
+        }
+        updateBudgetCalc();
+    }
+
+    function renderSlot(dateKey, slot, recipeId, colorName) {
+        const r = recipeId ? db.recipes.find(x => x.id == recipeId) : null;
+        const colorClass = {
+            'orange': 'border-orange-900/50 bg-orange-900/10 text-orange-400',
+            'green': 'border-green-900/50 bg-green-900/10 text-green-400',
+            'blue': 'border-blue-900/50 bg-blue-900/10 text-blue-400'
+        }[colorName];
+
+        const slotColors = {
+            'breakfast': 'text-orange-400',
+            'lunch': 'text-green-400',
+            'dinner': 'text-blue-400'
+        };
+
+        return `
+            <div onclick="openMealSelector('${dateKey}', '${slot}')" class="cursor-pointer hover:bg-white/5 p-2 rounded-lg transition-colors border border-dashed border-[#2b2f3a] ${r ? colorClass.replace('dashed', 'solid') : ''}">
+                <div class="text-[10px] uppercase font-bold mb-1 flex items-center gap-2">
+                    <span class="w-1.5 h-1.5 rounded-full ${colorName === 'orange' ? 'bg-orange-500' : colorName === 'green' ? 'bg-green-500' : 'bg-blue-500'}"></span>
+                    <span class="text-white/40">${slot}</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="${r ? 'text-sm font-medium' : 'text-xs text-white/30'} truncate">${r ? r.name : 'Tap to add...'}</span>
+                    ${r ? `<span class="text-xs font-bold">${r.cost}</span>` : ''}
+                </div>
+            </div>
+        `;
+    }
+
+    function updateBudgetCalc() {
+        const start = new Date(pointerDate);
+        const day = start.getDay();
+        const diff = start.getDate() - day + (day == 0 ? -6 : 1);
+        const startOfWeek = new Date(start.setDate(diff));
+        startOfWeek.setHours(0,0,0,0);
+        
+        const endOfWeek = new Date(startOfWeek);
+        endOfWeek.setDate(endOfWeek.getDate() + 7);
+
+        // Calculate Cost for current VIEW range
+        let total = 0;
+        let monthlyTotal = 0;
+        const currentMonthStr = pointerDate.toISOString().slice(0, 7); // YYYY-MM
+
+        Object.keys(db.plan).forEach(date => {
+            const plan = db.plan[date];
+            const dObj = new Date(date);
+            
+            // Monthly Calc
+            if (date.startsWith(currentMonthStr)) {
+                ['breakfast', 'lunch', 'dinner'].forEach(s => {
+                    if(plan[s]) { const r = db.recipes.find(x => x.id == plan[s]); if(r) monthlyTotal += r.cost; }
+                });
+            }
+
+            // Weekly Calc (Only if date falls in current week range)
+            if (dObj >= startOfWeek && dObj < endOfWeek) {
+                 ['breakfast', 'lunch', 'dinner'].forEach(s => {
+                    if(plan[s]) { const r = db.recipes.find(x => x.id == plan[s]); if(r) total += r.cost; }
+                });
+            }
+        });
+
+        // UI Updates based on view
+        if (currentView === 'week') {
+            updateProgressBar(total, db.settings.weeklyBudget, 'Weekly Budget');
+        } else {
+            updateProgressBar(monthlyTotal, db.settings.monthlyBudget, 'Monthly Budget');
+        }
+    }
+
+    function updateProgressBar(spent, limit, label) {
+        document.getElementById('header-cost').innerText = `KES ${spent.toLocaleString()}`;
+        document.getElementById('projected-cost').innerText = `KES ${spent.toLocaleString()}`;
+        document.getElementById('budget-display').innerText = limit.toLocaleString();
+        
+        // Update Labels
+        document.getElementById('budget-label').innerText = label;
+        document.getElementById('mob-budget-label').innerText = label;
+
+        const percent = Math.min(100, (spent / limit) * 100);
+        const bar = document.getElementById('budget-bar');
+        const circle = document.getElementById('budget-circle');
+        
+        bar.style.width = `${percent}%`;
+        
+        if(percent > 100) {
+            bar.className = 'h-full bg-red-500 transition-all duration-500';
+            circle.className = "relative w-10 h-10 flex items-center justify-center rounded-full border-4 border-red-500 text-red-500";
+        } else if (percent > 80) {
+            bar.className = 'h-full bg-yellow-500 transition-all duration-500';
+            circle.className = "relative w-10 h-10 flex items-center justify-center rounded-full border-4 border-yellow-500 text-yellow-500";
+        } else {
+            bar.className = 'h-full bg-purple-600 transition-all duration-500';
+            circle.className = "relative w-10 h-10 flex items-center justify-center rounded-full border-4 border-green-500 text-green-500";
+        }
+    }
+
+    // --- RECIPES & INGREDIENTS ---
+    function renderRecipes() {
+        const grid = document.getElementById('recipe-grid');
+        const search = document.getElementById('recipe-search').value.toLowerCase();
+        grid.innerHTML = '';
+        db.recipes.filter(r => r.name.toLowerCase().includes(search)).forEach(r => {
+            // Ensure ingredients is array (legacy support)
+            const ings = Array.isArray(r.ingredients) ? r.ingredients.join(', ') : r.ingredients;
+            
+            grid.innerHTML += `
+                <div class="card p-5 group hover:border-purple-500 transition-colors relative">
+                    <div class="flex justify-between items-start mb-2">
+                        <h4 class="font-bold text-lg">${r.name}</h4>
+                        <span class="bg-[#2b2f3a] text-xs px-2 py-1 rounded text-white/70">KES ${r.cost}</span>
+                    </div>
+                    <p class="text-sm text-white/50 mb-4 line-clamp-2">${ings}</p>
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="text-purple-400 uppercase font-bold tracking-wider">${r.tags}</span>
+                        <button onclick="deleteRecipe(${r.id})" class="text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"><i class="fa-solid fa-trash"></i></button>
+                    </div>
+                </div>`;
+        });
+    }
+
+    function addIngredient() {
+        const input = document.getElementById('temp-ing-input');
+        const val = input.value.trim();
+        if(val) {
+            tempIngredients.push(val);
+            input.value = '';
+            renderTempIngredients();
+        }
+    }
+
+    function removeTempIngredient(idx) {
+        tempIngredients.splice(idx, 1);
+        renderTempIngredients();
+    }
+
+    function renderTempIngredients() {
+        const container = document.getElementById('temp-ing-list');
+        container.innerHTML = tempIngredients.map((ing, i) => 
+            `<span class="bg-[#2b2f3a] text-xs px-2 py-1 rounded-full flex items-center gap-2">${ing} <i onclick="removeTempIngredient(${i})" class="fa-solid fa-times cursor-pointer hover:text-red-400"></i></span>`
+        ).join('');
+    }
+
+    async function saveRecipe() {
+        const name = document.getElementById('rec-name').value;
+        const ing = document.getElementById('rec-ing').value;
+        const inst = document.getElementById('rec-inst').value;
+        
+        if(!name) return alert("Name required");
+
+        const newRecipe = {
+            name: name,
+            ingredients: ing,
+            instructions: inst,
+            image_url: '' // Placeholder for now
+        };
+
+        // Local
+        db.recipes.push(newRecipe);
+        saveLocal();
+        modals.close();
+        renderRecipes();
+
+        // Server
+        await sendToSupabase('meal_recipes', newRecipe);
+        initSync();
+    }
+    
+    function deleteRecipe(id) {
+        if(confirm("Delete this recipe?")) {
+            db.recipes = db.recipes.filter(r => r.id !== id);
+            saveDB(); renderRecipes();
+        }
+    }
+
+    // --- MODALS & ACTIONS ---
+    const modals = {
+        open: function(type, dateKey = null, slot = null) {
+            document.getElementById('modal-overlay').classList.remove('hidden');
+            const content = document.getElementById('modal-content');
+            
+            if(type === 'recipe') {
+                tempIngredients = [];
+                document.getElementById('modal-title').innerText = "New Recipe";
+                content.innerHTML = `
+                    <div class="space-y-3">
+                        <input id="rec-name" placeholder="Recipe Name (e.g. Pilau)">
+                        <input id="rec-cost" type="number" placeholder="Est. Cost (KES)">
+                        <select id="rec-tags">
+                            <option value="Dinner">Dinner</option>
+                            <option value="Lunch">Lunch</option>
+                            <option value="Breakfast">Breakfast</option>
+                        </select>
+                        
+                        <div class="border border-[#2b2f3a] rounded p-3 bg-[#0f1115]">
+                            <div class="flex gap-2 mb-2">
+                                <input id="temp-ing-input" placeholder="Add ingredient..." class="!mb-0">
+                                <button onclick="addIngredient()" class="bg-purple-600 px-4 rounded font-bold"><i class="fa-solid fa-plus"></i></button>
+                            </div>
+                            <div id="temp-ing-list" class="flex flex-wrap gap-2"></div>
+                        </div>
+
+                        <button onclick="saveRecipe()" class="w-full bg-purple-600 py-3 rounded-lg font-bold mt-2">Save Recipe</button>
+                    </div>
+                `;
+            } 
+            else if (type === 'selector') {
+                document.getElementById('modal-title').innerText = `Select ${slot} for ${dateKey}`;
+                let html = `<div class="grid grid-cols-1 gap-2 max-h-[300px] overflow-y-auto">
+                    <button onclick="assignMeal('${dateKey}', '${slot}', null)" class="text-left p-3 rounded border border-red-900/30 text-red-400 hover:bg-red-900/10 mb-2">
+                        <i class="fa-solid fa-times mr-2"></i> Clear Slot
+                    </button>`;
+                
+                db.recipes.forEach(r => {
+                    html += `
+                        <button onclick="assignMeal('${dateKey}', '${slot}', ${r.id})" class="text-left p-3 rounded bg-[#0f1115] border border-[#2b2f3a] hover:border-purple-500 flex justify-between">
+                            <span>${r.name}</span>
+                            <span class="text-white/50 text-xs">KES ${r.cost}</span>
+                        </button>
+                    `;
+                });
+                html += `</div>`;
+                content.innerHTML = html;
+            }
+            else if (type === 'day-overview') {
+                 // Open selector for that day
+                 const d = new Date(dateKey);
+                 document.getElementById('modal-title').innerText = d.toDateString();
+                 content.innerHTML = `
+                    <div class="flex flex-col gap-3">
+                        <button onclick="modals.open('selector', '${dateKey}', 'breakfast')" class="p-4 rounded bg-[#14161a] border border-[#2b2f3a] text-left hover:border-orange-500">
+                            <span class="text-orange-400 text-xs font-bold uppercase block mb-1">Breakfast</span>
+                            ${getMealName(dateKey, 'breakfast')}
+                        </button>
+                        <button onclick="modals.open('selector', '${dateKey}', 'lunch')" class="p-4 rounded bg-[#14161a] border border-[#2b2f3a] text-left hover:border-green-500">
+                            <span class="text-green-400 text-xs font-bold uppercase block mb-1">Lunch</span>
+                            ${getMealName(dateKey, 'lunch')}
+                        </button>
+                        <button onclick="modals.open('selector', '${dateKey}', 'dinner')" class="p-4 rounded bg-[#14161a] border border-[#2b2f3a] text-left hover:border-blue-500">
+                            <span class="text-blue-400 text-xs font-bold uppercase block mb-1">Dinner</span>
+                            ${getMealName(dateKey, 'dinner')}
+                        </button>
+                    </div>
+                 `;
+            }
+        },
+        close: function() {
+            document.getElementById('modal-overlay').classList.add('hidden');
+        }
+    };
+
+    function openMealSelector(dateKey, slot) {
+        modals.open('selector', dateKey, slot);
+    }
+    
+    function openDayOverview(dateKey) {
+        modals.open('day-overview', dateKey);
+    }
+
+    function assignMeal(dateKey, slot, id) {
+        if(!db.plan[dateKey]) db.plan[dateKey] = {};
+        db.plan[dateKey][slot] = id;
+        saveDB();
+        renderPlanner();
+        modals.close();
+    }
+    
+    function getMealName(dateKey, slot) {
+        if(!db.plan[dateKey] || !db.plan[dateKey][slot]) return "Tap to assign...";
+        const r = db.recipes.find(x => x.id == db.plan[dateKey][slot]);
+        return r ? `${r.name} (KES ${r.cost})` : "Unknown Recipe";
+    }
+
+    function getWeekNumber(d) {
+        d = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+        d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay()||7));
+        var yearStart = new Date(Date.UTC(d.getUTCFullYear(),0,1));
+        var weekNo = Math.ceil(( ( (d - yearStart) / 86400000) + 1)/7);
+        return weekNo;
+    }
+
+    // --- LISTS & SETTINGS (Simplified for brevity as they remain mostly same) ---
+    function renderList(type) {
+        const listEl = document.getElementById(`${type}-list`);
+        listEl.innerHTML = '';
+        db[type].forEach((item, idx) => {
+            listEl.innerHTML += `
+                <div class="flex items-center justify-between p-3 bg-[#1a1d23] border border-[#2b2f3a] rounded-lg ${item.checked ? 'opacity-50' : ''}">
+                    <div class="flex items-center gap-3">
+                        <div onclick="toggleCheck('${type}', ${idx})" class="cursor-pointer w-5 h-5 border rounded flex items-center justify-center ${item.checked ? 'bg-purple-600 border-purple-600' : 'border-white/30'}">
+                            ${item.checked ? '<i class="fa-solid fa-check text-xs"></i>' : ''}
+                        </div>
+                        <span class="${item.checked ? 'line-through' : ''}">${item.text}</span>
+                    </div>
+                    <button onclick="deleteListItem('${type}', ${idx})" class="text-white/20 hover:text-red-500"><i class="fa-solid fa-trash"></i></button>
+                </div>`;
+        });
+    }
+
+    async function addItem(type) {
+        const input = document.getElementById(`${type}-input`);
+        if(!input.value) return;
+
+        const text = input.value;
+        
+        // 1. Optimistic Update (Local)
+        const newItem = { text: text, checked: false }; // Temp object
+        db[type].unshift(newItem);
+        input.value = ''; 
+        saveLocal(); 
+        renderList(type);
+
+        // 2. Send to Cloud
+        // Map 'pantry'/'shop' types to real table names
+        const tableName = type === 'pantry' ? 'meal_pantry' : 'meal_shopping';
+        
+        // Prepare data for DB
+        const dbData = { 
+            item_name: text, 
+            // 'shop' table has is_checked, 'pantry' implies quantity usually but we use text for now
+            ...(type === 'shop' && { is_checked: false }),
+            ...(type === 'pantry' && { quantity: '1' }) 
+        };
+
+        await sendToSupabase(tableName, dbData);
+        initSync(); // Refresh to get the real UUIDs back
+    }
+    async function toggleCheck(type, idx) { 
+        // Local Update
+        db[type][idx].checked = !db[type][idx].checked; 
+        saveLocal(); 
+        renderList(type); 
+
+        // Server Update
+        const item = db[type][idx];
+        if (item.id && type === 'shop') {
+            // Only shopping list really needs persistent check status usually
+            await sendToSupabase('meal_shopping', { id: item.id, is_checked: item.checked });
+        }
+    }
+
+    async function deleteListItem(type, idx) { 
+        const item = db[type][idx];
+        
+        // Local Delete
+        db[type].splice(idx, 1); 
+        saveLocal(); 
+        renderList(type); 
+
+        // Server Delete
+        if (item.id) {
+            const tableName = type === 'pantry' ? 'meal_pantry' : 'meal_shopping';
+            await deleteFromSupabase(tableName, item.id);
+        }
+    }
+    function clearShop() { db.shop = db.shop.filter(i => !i.checked); saveDB(); renderList('shop'); }
+
+    function saveSettings() {
+        db.settings.weeklyBudget = Number(document.getElementById('setting-budget-week').value);
+        db.settings.monthlyBudget = Number(document.getElementById('setting-budget-month').value);
+        saveDB(); alert("Settings Saved");
+    }
+    
+    function resetData() {
+        if(confirm("Are you sure? This deletes all data.")) {
+            localStorage.removeItem('mealDB');
+            location.reload();
+        }
+    }
+
+    // --- INITIALIZATION ---
+    initSync();
+</script>
+</body>
+</html>

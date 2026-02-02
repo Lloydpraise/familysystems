@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Family Finance Hub</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-init.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.5.1/chart.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"/>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #0f1115; color: white; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background-color: #1a1d23; }
+        ::-webkit-scrollbar-thumb { background-color: #374151; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background-color: #4b5563; }
+
+        /* Transitions */
+        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .sidebar-link.active { background-color: rgba(124, 58, 237, 0.1); color: #a78bfa; border-right: 3px solid #7c3aed; }
+        
+        /* Tab Styles */
+        .tab-btn.active { border-bottom: 2px solid #a855f7; color: white; }
+        .tab-btn { color: rgba(255,255,255,0.6); transition: all 0.2s; }
+        .tab-btn:hover { color: white; }
+
+        /* Form Inputs */
+        input, select { background-color: #0f1115; border: 1px solid #2b2f3a; color: white; border-radius: 0.5rem; padding: 0.75rem 1.25rem; outline: none; transition: border-color 0.2s; }
+        input:focus, select:focus { border-color: #a855f7; }
+
+        /* Utilities */
+        .hidden-force { display: none !important; }
+        .card { background-color: #1a1d23; border: 1px solid #2b2f3a; border-radius: 1rem; }
+        /* Hub dropdown */
+        .hub-dropdown-menu { min-width: 10rem; }
+        .hub-dropdown-menu a { display: block; padding: 0.5rem 1rem; color: white; text-decoration: none; }
+        .hub-dropdown-menu a:hover { background-color: rgba(124,58,237,0.12); }
+    </style>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0f1115">
+</head>
+<body class="overflow-hidden flex h-screen">
+
+    <aside class="w-64 bg-[#14161a] border-r border-[#2b2f3a] flex flex-col flex-shrink-0 z-50">
+        <div class="p-6 flex items-center gap-3">
+            <div class="w-8 h-8 bg-purple-600 rounded-lg flex items-center justify-center">
+                <i class="fa-solid fa-wallet text-white text-sm"></i>
+            </div>
+            <div class="relative">
+                <button id="hub-button" onclick="toggleHubDropdown()" class="flex items-center gap-2 font-bold text-lg tracking-tight bg-transparent">
+                    <span id="hub-label">Finance Hub</span>
+                    <i id="hub-chevron" class="fa-solid fa-chevron-down text-white/60 text-xs"></i>
+                </button>
+                <div id="hub-dropdown-menu" class="hub-dropdown-menu hidden absolute left-0 mt-2 w-44 bg-[#1a1d23] border border-[#2b2f3a] rounded-lg shadow-lg overflow-hidden z-50">
+                    <a href="finances.html">Financial Hub</a>
+                    <a href="meals.html">Meals Hub</a>
+                </div>
+            </div>
+        </div>
+
+        <nav class="flex-1 px-4 space-y-2 overflow-y-auto">
+            <button onclick="router('income')" id="nav-income" class="sidebar-link w-full flex items-center gap-3 px-4 py-3 text-white/70 hover:text-white rounded-xl transition-colors text-left active">
+                <i class="fa-solid fa-money-bill-wave w-5"></i> Income
+            </button>
+            <button onclick="router('expenses')" id="nav-expenses" class="sidebar-link w-full flex items-center gap-3 px-4 py-3 text-white/70 hover:text-white rounded-xl transition-colors text-left">
+                <i class="fa-solid fa-receipt w-5"></i> Expenses
+            </button>
+            <button onclick="router('goals')" id="nav-goals" class="sidebar-link w-full flex items-center gap-3 px-4 py-3 text-white/70 hover:text-white rounded-xl transition-colors text-left">
+                <i class="fa-solid fa-bullseye w-5"></i> Financial Goals
+            </button>
+            <button onclick="router('savings')" id="nav-savings" class="sidebar-link w-full flex items-center gap-3 px-4 py-3 text-white/70 hover:text-white rounded-xl transition-colors text-left">
+                <i class="fa-solid fa-piggy-bank w-5"></i> Savings
+            </button>
+            <button onclick="router('investments')" id="nav-investments" class="sidebar-link w-full flex items-center gap-3 px-4 py-3 text-white/70 hover:text-white rounded-xl transition-colors text-left">
+                <i class="fa-solid fa-chart-line w-5"></i> Investments
+            </button>
+            <button onclick="router('debt')" id="nav-debt" class="sidebar-link w-full flex items-center gap-3 px-4 py-3 text-white/70 hover:text-white rounded-xl transition-colors text-left">
+                <i class="fa-solid fa-credit-card w-5"></i> Debt Manager
+            </button>
+            <button onclick="router('analytics')" id="nav-analytics" class="sidebar-link w-full flex items-center gap-3 px-4 py-3 text-white/70 hover:text-white rounded-xl transition-colors text-left">
+                <i class="fa-solid fa-chart-pie w-5"></i> Analytics
+            </button>
+        </nav>
+    </aside>
+
+    <main class="flex-1 overflow-y-auto bg-[#0f1115] relative p-8">
+        
+        <header class="flex justify-between items-center mb-8">
+            <h2 id="page-title" class="text-2xl font-bold">Income</h2>
+            <div id="debt-counter" class="hidden bg-red-500/10 border border-red-500/30 text-red-400 px-4 py-2 rounded-lg font-mono font-bold">
+                Total Debt: <span id="total-debt-display">KES 0</span>
+            </div>
+        </header>
+
+        <div id="view-income" class="view-section fade-in">
+            <div class="flex gap-4 overflow-x-auto pb-4 no-scrollbar" id="income-card-container">
+                <div onclick="modals.open('income')" class="min-w-[250px] h-[180px] border-2 border-dashed border-[#2b2f3a] hover:border-purple-500 rounded-2xl flex flex-col items-center justify-center cursor-pointer text-white/40 hover:text-white transition-all group">
+                    <div class="w-12 h-12 rounded-full bg-[#1a1d23] group-hover:bg-purple-600 flex items-center justify-center mb-3 transition-colors">
+                        <i class="fa-solid fa-plus text-xl"></i>
+                    </div>
+                    <span>Add Income Source</span>
+                </div>
+                </div>
+
+            <div class="card p-6 mb-8 mt-8">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-lg font-bold">Log Money In</h3>
+                    <div class="text-right">
+                        <div class="text-xs text-white/50">Total</div>
+                        <div id="money-in-total" class="text-2xl font-bold text-green-400">KES 0</div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                    <div>
+                        <label class="block text-xs text-white/50 mb-1">Date</label>
+                        <div class="flex gap-2 mb-2">
+                            <button onclick="setMoneyInDate('today')" class="text-xs bg-[#2b2f3a] px-2 py-1 rounded hover:bg-purple-600">Today</button>
+                            <button onclick="setMoneyInDate('yesterday')" class="text-xs bg-[#2b2f3a] px-2 py-1 rounded hover:bg-purple-600">Yesterday</button>
+                        </div>
+                        <input type="date" id="money-in-date" class="w-full">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-xs text-white/50 mb-1">Source</label>
+                        <div class="flex gap-2">
+                            <select id="money-in-source" class="w-1/3" onchange="checkCustomMoneyIn(this)">
+                                <option value="">-- Select Source --</option>
+                            </select>
+                            <input type="text" id="money-in-custom" class="w-2/3" placeholder="Custom source (if needed)">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-white/50 mb-1">Amount</label>
+                        <div class="flex gap-2">
+                            <input type="number" id="money-in-amount" class="w-full" placeholder="0">
+                            <button onclick="addMoneyIn()" class="bg-green-600 hover:bg-green-500 px-4 rounded-lg"><i class="fa-solid fa-check"></i></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card overflow-hidden">
+                <table class="w-full text-left">
+                    <thead class="bg-[#232730] text-white/60 text-xs uppercase">
+                        <tr>
+                            <th class="p-4">Date</th>
+                            <th class="p-4">Source</th>
+                            <th class="p-4">Amount</th>
+                            <th class="p-4 w-10"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="money-in-table-body" class="text-sm divide-y divide-[#2b2f3a]"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="view-expenses" class="view-section hidden-force fade-in">
+            <div class="mb-6 flex gap-4">
+                <button onclick="modals.open('recurring-expense')" class="bg-[#1a1d23] hover:bg-[#2b2f3a] border border-[#2b2f3a] px-4 py-2 rounded-lg text-sm text-white/80 transition-colors">
+                    <i class="fa-solid fa-rotate mr-2"></i> Manage Recurring
+                </button>
+            </div>
+
+            <div class="card p-6 mb-8">
+                <h3 class="text-lg font-bold mb-4">Log Expense</h3>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                    <div>
+                        <label class="block text-xs text-white/50 mb-1">Date</label>
+                        <div class="flex gap-2 mb-2">
+                            <button onclick="setDate('today')" class="text-xs bg-[#2b2f3a] px-2 py-1 rounded hover:bg-purple-600">Today</button>
+                            <button onclick="setDate('yesterday')" class="text-xs bg-[#2b2f3a] px-2 py-1 rounded hover:bg-purple-600">Yesterday</button>
+                        </div>
+                        <input type="date" id="exp-date" class="w-full">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-xs text-white/50 mb-1">Particulars</label>
+                        <div class="flex gap-2">
+                            <select id="exp-category" class="w-1/3" onchange="checkCustomExpense(this)">
+                                <option value="">-- Quick Select --</option>
+                                <option value="custom">Custom...</option>
+                            </select>
+                            <input type="text" id="exp-desc" class="w-2/3" placeholder="Description e.g. Lunch">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-white/50 mb-1">Amount</label>
+                        <div class="flex gap-2">
+                            <input type="number" id="exp-amount" class="w-full" placeholder="0">
+                            <button onclick="addExpense()" class="bg-purple-600 hover:bg-purple-500 px-4 rounded-lg"><i class="fa-solid fa-check"></i></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card overflow-hidden">
+                <table class="w-full text-left">
+                    <thead class="bg-[#232730] text-white/60 text-xs uppercase">
+                        <tr>
+                            <th class="p-4">Date</th>
+                            <th class="p-4">Particulars</th>
+                            <th class="p-4">Amount</th>
+                            <th class="p-4 w-10"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="expense-table-body" class="text-sm divide-y divide-[#2b2f3a]"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="view-goals" class="view-section hidden-force fade-in">
+            <div class="flex gap-6 border-b border-[#2b2f3a] mb-6">
+                <button onclick="switchSubTab('goals', 'short')" class="tab-btn active pb-3 px-2" data-tab="short">Short Term</button>
+                <button onclick="switchSubTab('goals', 'long')" class="tab-btn pb-3 px-2" data-tab="long">Long Term</button>
+            </div>
+
+            <div class="mb-4 text-right">
+                <button onclick="modals.open('goal')" class="bg-purple-600 px-4 py-2 rounded-lg text-sm font-bold"><i class="fa-solid fa-plus mr-2"></i> New Goal</button>
+            </div>
+
+            <div id="goals-container" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                </div>
+        </div>
+
+        <div id="view-savings" class="view-section hidden-force fade-in">
+            <div class="card p-6 mb-8 border-l-4 border-green-500">
+                <h3 class="font-bold mb-4">Record Savings Deposit</h3>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                    <input type="date" id="sav-date" class="w-full">
+                    <select id="sav-goal-select" class="w-full md:col-span-2">
+                        <option value="">Select Goal...</option>
+                        </select>
+                    <div class="flex gap-2">
+                        <input type="number" id="sav-amount" placeholder="Amount (KES)" class="w-full">
+                        <button onclick="addSavings()" class="bg-green-600 hover:bg-green-500 px-4 rounded-lg"><i class="fa-solid fa-piggy-bank"></i></button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card overflow-hidden">
+                <div class="p-4 bg-[#232730] text-xs uppercase font-bold text-white/60">Savings History</div>
+                <div id="savings-history-list" class="divide-y divide-[#2b2f3a]"></div>
+            </div>
+        </div>
+
+        <div id="view-investments" class="view-section hidden-force fade-in">
+            <div class="flex gap-6 border-b border-[#2b2f3a] mb-6 overflow-x-auto">
+                <button onclick="switchSubTab('invest', 'inv-goals')" class="tab-btn active pb-3 px-2 whitespace-nowrap" data-tab="inv-goals">Investment Goals</button>
+                <button onclick="switchSubTab('invest', 'inv-business')" class="tab-btn pb-3 px-2 whitespace-nowrap" data-tab="inv-business">Business Investments</button>
+                <button onclick="switchSubTab('invest', 'inv-returns')" class="tab-btn pb-3 px-2 whitespace-nowrap" data-tab="inv-returns">Returns (ROI)</button>
+            </div>
+
+            <div id="subview-inv-goals" class="subview">
+                <button onclick="modals.open('inv-goal')" class="mb-4 bg-purple-600 px-4 py-2 rounded-lg text-sm"><i class="fa-solid fa-plus mr-2"></i> Add Plan</button>
+                <div id="inv-goals-list" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
+            </div>
+
+            <div id="subview-inv-business" class="subview hidden-force">
+                <div class="card p-6 mb-6">
+                    <h3 class="font-bold text-white/70 mb-4">Inject Capital / Loan to Business</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
+                        <input type="date" id="inv-biz-date">
+                        <input type="text" id="inv-biz-name" placeholder="Business Name">
+                        <input type="number" id="inv-biz-amount" placeholder="Amount">
+                        <input type="number" id="inv-biz-rate" placeholder="Exp. Return %">
+                        <button onclick="addBizInvest()" class="bg-blue-600 px-4 py-2 rounded-lg">Record</button>
+                    </div>
+                </div>
+                <div id="inv-biz-list" class="space-y-4"></div>
+            </div>
+
+            <div id="subview-inv-returns" class="subview hidden-force">
+                <div class="card p-6 mb-6">
+                    <h3 class="font-bold text-white/70 mb-4">Record Return / Payment</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+                        <input type="date" id="roi-date">
+                        <select id="roi-assoc" class="md:col-span-2">
+                            <option>Select Investment...</option>
+                        </select>
+                        <div class="flex gap-2">
+                            <input type="number" id="roi-amount" placeholder="Amount" class="w-full">
+                            <button onclick="addROI()" class="bg-green-600 px-4 rounded-lg">Save</button>
+                        </div>
+                    </div>
+                </div>
+                <div id="roi-list" class="divide-y divide-[#2b2f3a] card"></div>
+            </div>
+        </div>
+
+        <div id="view-debt" class="view-section hidden-force fade-in">
+            <div class="mb-6 flex justify-end">
+                <button onclick="modals.open('debt')" class="bg-red-600 hover:bg-red-500 px-4 py-2 rounded-lg text-sm font-bold"><i class="fa-solid fa-plus mr-2"></i> Add Liability</button>
+            </div>
+            <div class="card overflow-hidden">
+                <table class="w-full text-left">
+                    <thead class="bg-[#232730] text-white/60 text-xs uppercase">
+                        <tr>
+                            <th class="p-4">Particulars</th>
+                            <th class="p-4">Terms</th>
+                            <th class="p-4">Total</th>
+                            <th class="p-4">Paid</th>
+                            <th class="p-4">Status</th>
+                            <th class="p-4">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="debt-table-body" class="text-sm divide-y divide-[#2b2f3a]"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="view-analytics" class="view-section hidden-force fade-in">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                <div class="card p-6 border-t-4 border-green-500">
+                    <div class="text-white/50 text-sm">Total Monthly Income</div>
+                    <div class="text-2xl font-bold mt-1" id="kpi-income">KES 0</div>
+                </div>
+                <div class="card p-6 border-t-4 border-red-500">
+                    <div class="text-white/50 text-sm">Total Monthly Expense</div>
+                    <div class="text-2xl font-bold mt-1" id="kpi-expense">KES 0</div>
+                </div>
+                <div class="card p-6 border-t-4 border-blue-500">
+                    <div class="text-white/50 text-sm">Net Savings Rate</div>
+                    <div class="text-2xl font-bold mt-1" id="kpi-rate">0%</div>
+                </div>
+            </div>
+            <div class="card p-6">
+                <h3 class="font-bold mb-4">Financial Health Snapshot</h3>
+                <div id="kpi-report" class="space-y-4 text-sm text-white/70"></div>
+            </div>
+        </div>
+
+    </main>
+
+    <div id="modal-overlay" class="fixed inset-0 bg-black/80 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-[#1a1d23] w-full max-w-md rounded-2xl border border-[#2b2f3a] p-6 relative">
+            <button onclick="modals.close()" class="absolute top-4 right-4 text-white/30 hover:text-white"><i class="fa-solid fa-times"></i></button>
+            <h3 id="modal-title" class="text-xl font-bold mb-4">Add Item</h3>
+            <div id="modal-content"></div>
+        </div>
+    </div>
+
+<script>
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js');
+    }
+</script>
+
+<script>
+    // --- SUPABASE ALREADY INITIALIZED IN supabase-init.js ---
+    // supabase is now available globally without re-initialization
+
+    // Local "Cache" DB Structure
+    let db = {
+        income: [],
+        expenses: [],
+        goals: [],
+        savings: [],
+        investments: [], // Keeping local-only for now if no table made
+        debt: [],
+        fixedExpenses: [],
+        debts: [],  // Alternative name for debt
+        // Additional arrays used elsewhere in the UI (may be absent in older saved states)
+        bizInvestments: [],
+        roi: []
+    };
+
+    // Ensure DB always exposes the arrays used by renderers (guards against older localStorage shapes)
+    function ensureDBDefaults() {
+        db.income = db.income || [];
+        db.expenses = db.expenses || [];
+        db.goals = db.goals || [];
+        db.savings = db.savings || [];
+        db.investments = db.investments || [];
+        db.debt = db.debt || [];
+        db.debts = db.debts || [];
+        db.fixedExpenses = db.fixedExpenses || [];
+        db.bizInvestments = db.bizInvestments || [];
+        db.roi = db.roi || [];
+        db.bizInvestments.forEach((b, i) => { if (typeof b.amount === 'string') b.amount = Number(b.amount); });
+    }
+
+    // Central save helper used across the codebase (previously `saveDB()` was referenced but missing)
+    function saveDB() {
+        saveLocal();
+        // Re-render to reflect persisted changes
+        try { renderAll(); } catch (e) { console.warn('Render failed after saveDB', e); }
+    }
+
+    // --- NAVIGATION (DEFINED EARLY - USED BY HTML BUTTONS) ---
+    function router(viewId) {
+        document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden-force'));
+        document.getElementById(`view-${viewId}`).classList.remove('hidden-force');
+        
+        document.querySelectorAll('.sidebar-link').forEach(el => el.classList.remove('active'));
+        document.getElementById(`nav-${viewId}`).classList.add('active');
+        
+        document.getElementById('page-title').innerText = viewId.charAt(0).toUpperCase() + viewId.slice(1);
+        
+        // Debt Counter visibility
+        const debtCounter = document.getElementById('debt-counter');
+        if (viewId === 'debt') debtCounter.classList.remove('hidden');
+        else debtCounter.classList.add('hidden');
+    }
+
+    // Hub dropdown handlers (top-left nav between hubs)
+    function toggleHubDropdown() {
+        const menu = document.getElementById('hub-dropdown-menu');
+        if (!menu) return;
+        menu.classList.toggle('hidden');
+    }
+
+    document.addEventListener('click', function(e) {
+        const btn = document.getElementById('hub-button');
+        const menu = document.getElementById('hub-dropdown-menu');
+        if (!btn || !menu) return;
+        if (!btn.contains(e.target) && !menu.contains(e.target)) menu.classList.add('hidden');
+    });
+
+    // --- SYNC ENGINE (Cache First, Network Second) ---
+    async function initSync() {
+        // 1. Load Local Cache immediately (Fast)
+        const localData = localStorage.getItem('financeDB');
+        if (localData) {
+            try {
+                db = JSON.parse(localData);
+            } catch (e) {
+                console.warn('Corrupt local financeDB, using defaults', e);
+                db = db || {};
+            }
+            ensureDBDefaults();
+            renderAll(); // Show cached data immediately
+        }
+
+        // 2. Fetch from Supabase (Background)
+        // Wait for supabase client to be ready
+        let attempts = 0;
+        while (!window.supabaseClient && attempts < 50) {
+            await new Promise(resolve => setTimeout(resolve, 100));
+            attempts++;
+        }
+        
+        if (!window.supabaseClient) {
+            console.warn('Supabase client not available');
+            return;
+        }
+
+        // Fetch Tables in parallel
+        const [inc, exp, goals, sav] = await Promise.all([
+            window.supabaseClient.from('finance_income').select('*'),
+            window.supabaseClient.from('finance_expenses').select('*'),
+            window.supabaseClient.from('finance_goals').select('*'),
+            window.supabaseClient.from('finance_savings').select('*')
+        ]);
+
+        // Update Local DB if network request succeeded
+        if (inc && inc.data) db.income = inc.data;
+        if (exp && exp.data) db.expenses = exp.data;
+        if (goals && goals.data) db.goals = goals.data;
+        if (sav && sav.data) db.savings = sav.data;
+
+        ensureDBDefaults();
+        saveLocal(); // Update cache
+        renderAll(); // Re-render with fresh data
+    }
+
+    // Save to LocalStorage (Cache)
+    function saveLocal() {
+        localStorage.setItem('financeDB', JSON.stringify(db));
+    }
+
+    // Generic Sender
+    async function sendToSupabase(table, data) {
+        if (!window.supabaseClient) return;
+        const { error } = await window.supabaseClient.from(table).upsert(data);
+        if (error) console.error("Sync Error:", error);
+    }
+
+    function switchSubTab(group, tabId) {
+        // Toggle Buttons
+        document.querySelectorAll(`button[onclick^="switchSubTab('${group}']`).forEach(b => b.classList.remove('active'));
+        document.querySelector(`button[data-tab="${tabId}"]`).classList.add('active');
+
+        // Toggle Content
+        if(group === 'goals') {
+            renderGoals(tabId);
+        } else if (group === 'invest') {
+            document.querySelectorAll('#view-investments .subview').forEach(el => el.classList.add('hidden-force'));
+            document.getElementById(`subview-${tabId}`).classList.remove('hidden-force');
+        }
+    }
+
+    // --- RENDER FUNCTIONS ---
+
+    function renderAll() {
+        renderIncome();
+        renderExpenses();
+        renderGoals('short'); // default
+        renderSavings();
+        renderInvestments();
+        renderDebt();
+        renderAnalytics();
+    }
+
+    // 1. INCOME
+    function renderIncome() {
+        const container = document.getElementById('income-card-container');
+        // Keep the "Add" button, remove others
+        while(container.children.length > 1) { container.removeChild(container.lastChild); }
+
+        db.income.forEach((inc, idx) => {
+            const card = document.createElement('div');
+            card.className = `min-w-[250px] h-[180px] bg-[#1a1d23] border ${inc.active ? 'border-[#2b2f3a]' : 'border-red-900/30 opacity-60'} rounded-2xl p-5 flex flex-col justify-between relative group card-hover`;
+            card.innerHTML = `
+                <div class="flex justify-between items-start">
+                    <div>
+                        <div class="text-xs text-white/50 uppercase font-bold">${inc.type}</div>
+                        <h3 class="text-lg font-bold">${inc.name}</h3>
+                    </div>
+                    <div onclick="toggleIncome(${idx})" class="cursor-pointer ${inc.active ? 'text-green-500' : 'text-red-500'}">
+                        <i class="fa-solid fa-toggle-${inc.active ? 'on' : 'off'} text-xl"></i>
+                    </div>
+                </div>
+                <div>
+                    <div class="text-2xl font-bold">KES ${inc.amount.toLocaleString()}</div>
+                    <div class="text-xs text-white/50">Cycle: ${inc.cycle}</div>
+                </div>
+                <button onclick="deleteItem('income', ${idx})" class="absolute bottom-4 right-4 text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"><i class="fa-solid fa-trash"></i></button>
+            `;
+            container.appendChild(card);
+        });
+
+        renderMoneyIn();
+    }
+
+    function toggleIncome(idx) {
+        db.income[idx].active = !db.income[idx].active;
+        saveDB();
+    }
+
+    // 1.5 MONEY IN
+    function renderMoneyIn() {
+        // Populate Dropdown
+        const select = document.getElementById('money-in-source');
+        select.innerHTML = '<option value="">-- Select Source --</option>';
+        db.income.forEach(inc => {
+            const opt = document.createElement('option');
+            opt.value = inc.name;
+            opt.innerText = inc.name;
+            select.appendChild(opt);
+        });
+
+        // Populate Table
+        const tbody = document.getElementById('money-in-table-body');
+        tbody.innerHTML = '';
+        // Sort by date desc
+        const sorted = [...db.income].sort((a,b) => new Date(b.date) - new Date(a.date));
+        
+        let total = 0;
+        sorted.forEach((entry, idx) => {
+            total += Number(entry.amount);
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="p-4 text-white/70">${entry.date}</td>
+                <td class="p-4 font-medium">${entry.source}</td>
+                <td class="p-4 text-green-400 font-bold">+ KES ${Number(entry.amount).toLocaleString()}</td>
+                <td class="p-4"><i class="fa-solid fa-trash text-white/20 hover:text-red-500 cursor-pointer" onclick="deleteItem('income', ${db.income.indexOf(entry)})"></i></td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        document.getElementById('money-in-total').innerText = `KES ${total.toLocaleString()}`;
+    }
+
+    function checkCustomMoneyIn(el) {
+        const customInput = document.getElementById('money-in-custom');
+        if (el.value !== '' && el.value !== 'custom') {
+            customInput.value = '';
+        } else {
+            customInput.focus();
+        }
+    }
+
+    function setMoneyInDate(type) {
+        const d = new Date();
+        if(type === 'yesterday') d.setDate(d.getDate() - 1);
+        document.getElementById('money-in-date').value = d.toISOString().split('T')[0];
+    }
+
+    async function addMoneyIn() {
+        const amt = document.getElementById('money-in-amount').value;
+        const srcSelect = document.getElementById('money-in-source');
+        const srcCustom = document.getElementById('money-in-custom');
+        const date = document.getElementById('money-in-date').value;
+        
+        if(!amt || !date) return alert("Fill all fields");
+        const finalSource = srcSelect.value === 'custom' || !srcSelect.value ? srcCustom.value : srcSelect.value;
+
+        const newItem = {
+            // No ID yet, Supabase creates it, or we generate a temp one if offline
+            date: date,
+            source: finalSource,
+            amount: Number(amt)
+        };
+
+        // 1. Optimistic Update (Show immediately)
+        db.income.push(newItem);
+        saveLocal();
+        renderMoneyIn();
+        modals.close(); // Assuming you have a close function
+
+        // 2. Send to Cloud
+        await sendToSupabase('finance_income', newItem);
+        
+        // 3. Refresh to get the real ID from server
+        initSync(); 
+    }
+
+    // 2. EXPENSES
+    function renderExpenses() {
+        // Populate Dropdown
+        const select = document.getElementById('exp-category');
+        select.innerHTML = '<option value="">-- Quick Select --</option>';
+        db.fixedExpenses.forEach(fe => {
+            const opt = document.createElement('option');
+            opt.value = fe.name;
+            opt.innerText = `${fe.name} (Recurring)`;
+            select.appendChild(opt);
+        });
+        select.innerHTML += '<option value="custom">Custom...</option>';
+
+        // Populate Table
+        const tbody = document.getElementById('expense-table-body');
+        tbody.innerHTML = '';
+        // Sort by date desc
+        const sorted = [...db.expenses].sort((a,b) => new Date(b.date) - new Date(a.date));
+        
+        sorted.forEach((exp, idx) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="p-4 text-white/70">${exp.date}</td>
+                <td class="p-4 font-medium">${exp.desc}</td>
+                <td class="p-4 text-red-400 font-bold">- KES ${Number(exp.amount).toLocaleString()}</td>
+                <td class="p-4"><i class="fa-solid fa-trash text-white/20 hover:text-red-500 cursor-pointer" onclick="deleteItem('expenses', ${db.expenses.indexOf(exp)})"></i></td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function checkCustomExpense(el) {
+        const descInput = document.getElementById('exp-desc');
+        if (el.value !== 'custom' && el.value !== '') {
+            descInput.value = el.value;
+        } else {
+            descInput.value = '';
+            descInput.focus();
+        }
+    }
+
+    async function addExpense() {
+        const amt = document.getElementById('exp-amount').value;
+        const cat = document.getElementById('exp-category').value;
+        const desc = document.getElementById('exp-desc').value;
+        const date = document.getElementById('exp-date').value;
+
+        if(!amt || !date) return alert("Fill details");
+
+        const newItem = {
+            date: date,
+            category: cat,
+            description: desc,
+            amount: Number(amt)
+        };
+
+        db.expenses.push(newItem);
+        saveLocal();
+        renderExpenses();
+        
+        await sendToSupabase('finance_expenses', newItem);
+        initSync();
+    }
+
+    // 3. GOALS & SAVINGS
+    function renderGoals(type) {
+        const container = document.getElementById('goals-container');
+        container.innerHTML = '';
+        
+        const filtered = db.goals.filter(g => g.type === type);
+        
+        filtered.forEach(g => {
+            // Calculate Savings
+            const totalSaved = db.savings.filter(s => s.goalId == g.id).reduce((sum, s) => sum + Number(s.amount), 0);
+            const percent = Math.min(100, Math.round((totalSaved / g.cost) * 100));
+            const isComplete = percent >= 100;
+
+            // Calculate Monthly Need
+            const today = new Date();
+            const target = new Date(g.date);
+            const months = Math.max(1, (target.getFullYear() - today.getFullYear()) * 12 + (target.getMonth() - today.getMonth()));
+            const monthlyNeed = Math.max(0, (g.cost - totalSaved) / months);
+
+            const div = document.createElement('div');
+            div.className = `card p-6 border-l-4 ${isComplete ? 'border-green-500' : 'border-purple-500'}`;
+            div.innerHTML = `
+                <div class="flex justify-between mb-2">
+                    <h3 class="font-bold text-lg">${g.name}</h3>
+                    <span class="text-sm ${isComplete ? 'text-green-500' : 'text-white/50'}">${percent}%</span>
+                </div>
+                <div class="w-full bg-[#0f1115] h-2 rounded-full overflow-hidden mb-4">
+                    <div class="h-full ${isComplete ? 'bg-green-500' : 'bg-purple-600'}" style="width: ${percent}%"></div>
+                </div>
+                <div class="grid grid-cols-2 text-sm text-white/60 gap-y-2">
+                    <div>Target: <span class="text-white">KES ${Number(g.cost).toLocaleString()}</span></div>
+                    <div>Saved: <span class="text-white">KES ${totalSaved.toLocaleString()}</span></div>
+                    <div>Deadline: ${g.date}</div>
+                    <div>Need: <span class="text-purple-400">KES ${Math.round(monthlyNeed).toLocaleString()}/mo</span></div>
+                </div>
+            `;
+            container.appendChild(div);
+        });
+
+        // Update Savings Dropdown
+        const sel = document.getElementById('sav-goal-select');
+        sel.innerHTML = '<option value="">Select Goal...</option>';
+        db.goals.forEach(g => {
+            sel.innerHTML += `<option value="${g.id}">${g.name}</option>`;
+        });
+    }
+
+    function renderSavings() {
+        const list = document.getElementById('savings-history-list');
+        list.innerHTML = '';
+        const sorted = [...db.savings].sort((a,b) => new Date(b.date) - new Date(a.date));
+        
+        sorted.forEach(s => {
+            const goalName = db.goals.find(g => g.id == s.goalId)?.name || 'Unknown Goal';
+            const div = document.createElement('div');
+            div.className = 'p-4 flex justify-between items-center hover:bg-white/5';
+            div.innerHTML = `
+                <div>
+                    <div class="font-medium text-sm">${goalName}</div>
+                    <div class="text-xs text-white/50">${s.date}</div>
+                </div>
+                <div class="text-green-400 font-bold">+ KES ${Number(s.amount).toLocaleString()}</div>
+            `;
+            list.appendChild(div);
+        });
+    }
+
+    function addSavings() {
+        const date = document.getElementById('sav-date').value;
+        const goalId = document.getElementById('sav-goal-select').value;
+        const amount = document.getElementById('sav-amount').value;
+
+        if(!date || !goalId || !amount) return alert("Fill all fields");
+
+        db.savings.push({ id: Date.now(), date, goalId, amount: Number(amount) });
+        document.getElementById('sav-amount').value = '';
+        saveDB();
+    }
+
+    // 4. INVESTMENTS
+    function renderInvestments() {
+        // Goals
+        const gList = document.getElementById('inv-goals-list');
+        gList.innerHTML = '';
+        db.investments.forEach(inv => {
+            gList.innerHTML += `
+                <div class="card p-5">
+                    <h4 class="font-bold">${inv.name}</h4>
+                    <div class="text-sm text-white/60 mt-2">Principal: KES ${Number(inv.amount).toLocaleString()}</div>
+                    <div class="text-sm text-white/60">Expected Return: KES ${Number(inv.returnAmount).toLocaleString()} by ${inv.date}</div>
+                    <div class="mt-3 text-xs bg-white/5 inline-block px-2 py-1 rounded">Risk: ${inv.risk}</div>
+                </div>
+            `;
+        });
+
+        // Business
+        const bList = document.getElementById('inv-biz-list');
+        bList.innerHTML = '';
+        // Returns Select
+        const rSel = document.getElementById('roi-assoc');
+        rSel.innerHTML = '<option>Select Investment...</option>';
+
+        db.bizInvestments.forEach((biz, idx) => {
+            // Calc Returns
+            const totalReturned = db.roi.filter(r => r.assocId == biz.id).reduce((sum, r) => sum + Number(r.amount), 0);
+            const roiPercent = ((totalReturned - biz.amount) / biz.amount) * 100;
+            const interest = (biz.amount * (biz.rate/100));
+
+            bList.innerHTML += `
+                <div class="card p-4 flex justify-between items-center">
+                    <div>
+                        <div class="font-bold text-lg text-blue-400">${biz.name}</div>
+                        <div class="text-sm text-white/60">Invested: KES ${Number(biz.amount).toLocaleString()} on ${biz.date}</div>
+                        <div class="text-xs text-white/40 mt-1">Expected Interest: KES ${interest.toLocaleString()} (${biz.rate}%)</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-sm">Returned: <span class="text-green-400 font-bold">KES ${totalReturned.toLocaleString()}</span></div>
+                        <div class="text-xs ${roiPercent > 0 ? 'text-green-500' : 'text-white/30'}">ROI: ${roiPercent.toFixed(1)}%</div>
+                    </div>
+                </div>
+            `;
+            // Add to dropdown
+            rSel.innerHTML += `<option value="${biz.id}">${biz.name} (Biz Loan)</option>`;
+        });
+
+        // Returns List
+        const rList = document.getElementById('roi-list');
+        rList.innerHTML = '';
+        db.roi.forEach(r => {
+            // Find name
+            const parent = db.bizInvestments.find(b => b.id == r.assocId);
+            rList.innerHTML += `
+                <div class="p-4 flex justify-between">
+                    <div>
+                        <div class="font-medium">${parent ? parent.name : 'Unknown'}</div>
+                        <div class="text-xs text-white/50">${r.date}</div>
+                    </div>
+                    <div class="text-green-400 font-bold">+ ${Number(r.amount).toLocaleString()}</div>
+                </div>
+            `;
+        });
+    }
+
+    function addBizInvest() {
+        const date = document.getElementById('inv-biz-date').value;
+        const name = document.getElementById('inv-biz-name').value;
+        const amount = document.getElementById('inv-biz-amount').value;
+        const rate = document.getElementById('inv-biz-rate').value;
+
+        if(!name || !amount) return;
+
+        db.bizInvestments.push({ id: Date.now(), date, name, amount: Number(amount), rate: Number(rate) });
+        document.getElementById('inv-biz-name').value = '';
+        document.getElementById('inv-biz-amount').value = '';
+        saveDB();
+    }
+
+    function addROI() {
+        const date = document.getElementById('roi-date').value;
+        const assocId = document.getElementById('roi-assoc').value;
+        const amount = document.getElementById('roi-amount').value;
+
+        if(!assocId || !amount) return;
+        db.roi.push({ id: Date.now(), date, assocId, amount: Number(amount) });
+        document.getElementById('roi-amount').value = '';
+        saveDB();
+    }
+
+    // 5. DEBT
+    function renderDebt() {
+        const tbody = document.getElementById('debt-table-body');
+        tbody.innerHTML = '';
+        let totalDebt = 0;
+
+        db.debts.forEach((d, idx) => {
+            const paid = Number(d.paidAmount || 0);
+            const percent = Math.min(100, Math.round((paid / d.amount) * 100));
+            totalDebt += (d.amount - paid);
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="p-4 font-bold">${d.name}</td>
+                <td class="p-4 text-white/60 text-xs">
+                    Due: ${d.dueDate}<br>
+                    Terms: ${d.terms}
+                </td>
+                <td class="p-4">KES ${Number(d.amount).toLocaleString()}</td>
+                <td class="p-4">
+                     <input type="number" class="w-24 p-1 text-xs bg-black border border-white/20" value="${paid}" onchange="updateDebtPaid(${idx}, this.value)">
+                </td>
+                <td class="p-4">
+                    <div class="w-24 bg-white/10 h-1.5 rounded-full overflow-hidden">
+                        <div class="bg-red-500 h-full" style="width: ${percent}%"></div>
+                    </div>
+                    <div class="text-xs text-right mt-1">${percent}%</div>
+                </td>
+                <td class="p-4 text-red-500 cursor-pointer" onclick="deleteItem('debts', ${idx})"><i class="fa-solid fa-trash"></i></td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        document.getElementById('total-debt-display').innerText = `KES ${totalDebt.toLocaleString()}`;
+    }
+
+    function updateDebtPaid(idx, val) {
+        db.debts[idx].paidAmount = Number(val);
+        saveDB();
+    }
+
+    // 6. ANALYTICS
+    function renderAnalytics() {
+        // Simple Monthly Calc (Assuming current month for demo)
+        const currentMonth = new Date().toISOString().slice(0, 7); // YYYY-MM
+        
+        let mIncome = 0;
+        // Estimate monthly income based on cycle
+        db.income.filter(i => i.active).forEach(i => {
+            if(i.cycle === 'Monthly') mIncome += Number(i.amount);
+            if(i.cycle === 'Weekly') mIncome += (Number(i.amount) * 4);
+            if(i.cycle === 'Daily') mIncome += (Number(i.amount) * 30);
+        });
+
+        const mExpense = db.expenses.filter(e => e.date.startsWith(currentMonth)).reduce((sum, e) => sum + Number(e.amount), 0);
+        
+        // Add fixed expenses
+        const mFixed = db.fixedExpenses.reduce((sum, f) => sum + Number(f.amount), 0);
+        const totalOut = mExpense + mFixed;
+
+        document.getElementById('kpi-income').innerText = `KES ${mIncome.toLocaleString()}`;
+        document.getElementById('kpi-expense').innerText = `KES ${totalOut.toLocaleString()}`;
+        
+        const rate = mIncome > 0 ? ((mIncome - totalOut) / mIncome) * 100 : 0;
+        document.getElementById('kpi-rate').innerText = rate.toFixed(1) + '%';
+
+        // Report
+        const report = document.getElementById('kpi-report');
+        report.innerHTML = `
+            <p>• You have <strong>${db.income.length} active income streams</strong>.</p>
+            <p>• Your fixed monthly burn rate is approx <strong>KES ${mFixed.toLocaleString()}</strong>.</p>
+            <p>• You are currently saving towards <strong>${db.goals.length} goals</strong>.</p>
+            <p>• Business Re-investment total: <strong>KES ${db.bizInvestments.reduce((s,b)=>s+b.amount,0).toLocaleString()}</strong>.</p>
+        `;
+    }
+
+    // --- UTILS ---
+    function setDate(type) {
+        const d = new Date();
+        if(type === 'yesterday') d.setDate(d.getDate() - 1);
+        document.getElementById('exp-date').value = d.toISOString().split('T')[0];
+    }
+
+    function deleteItem(collection, idx) {
+        if(confirm("Are you sure?")) {
+            db[collection].splice(idx, 1);
+            saveDB();
+        }
+    }
+
+    // --- MODAL SYSTEM ---
+    const modals = {
+        overlay: document.getElementById('modal-overlay'),
+        content: document.getElementById('modal-content'),
+        title: document.getElementById('modal-title'),
+        
+        open: function(type) {
+            this.overlay.classList.remove('hidden');
+            if(type === 'income') this.renderIncomeForm();
+            if(type === 'recurring-expense') this.renderRecurringForm();
+            if(type === 'goal') this.renderGoalForm();
+            if(type === 'inv-goal') this.renderInvGoalForm();
+            if(type === 'debt') this.renderDebtForm();
+        },
+        
+        close: function() {
+            this.overlay.classList.add('hidden');
+        },
+
+        renderIncomeForm: function() {
+            this.title.innerText = "Add Income Source";
+            this.content.innerHTML = `
+                <div class="space-y-3">
+                    <input id="new-inc-name" type="text" placeholder="Source Name (e.g. Business A)" class="w-full">
+                    <input id="new-inc-amount" type="number" placeholder="Amount (KES)" class="w-full">
+                    <select id="new-inc-cycle" class="w-full">
+                        <option value="Monthly">Monthly</option>
+                        <option value="Weekly">Weekly</option>
+                        <option value="Daily">Daily</option>
+                    </select>
+                    <select id="new-inc-type" class="w-full">
+                        <option value="Salary">Salary</option>
+                        <option value="Commission">Commission</option>
+                    </select>
+                    <button onclick="saveIncome()" class="w-full bg-purple-600 py-3 rounded-lg font-bold mt-4">Save</button>
+                </div>
+            `;
+        },
+
+        renderRecurringForm: function() {
+            this.title.innerText = "Add Fixed Monthly Expense";
+            this.content.innerHTML = `
+                <div class="space-y-3">
+                    <p class="text-xs text-white/50">These will appear in your quick-add dropdown.</p>
+                    <input id="fix-name" type="text" placeholder="Name (e.g. Rent, WiFi)" class="w-full">
+                    <input id="fix-amount" type="number" placeholder="Standard Amount" class="w-full">
+                    <button onclick="saveFixed()" class="w-full bg-purple-600 py-3 rounded-lg font-bold mt-4">Add Fixed Expense</button>
+                    
+                    <div class="mt-4 border-t border-[#2b2f3a] pt-4">
+                        <div class="text-xs font-bold mb-2">Existing:</div>
+                        ${db.fixedExpenses.map((f, i) => `
+                            <div class="flex justify-between text-sm py-1 border-b border-[#2b2f3a]">
+                                <span>${f.name}</span>
+                                <i class="fa-solid fa-trash text-red-500 cursor-pointer" onclick="deleteFixed(${i})"></i>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        },
+
+        renderGoalForm: function() {
+            this.title.innerText = "Set Financial Goal";
+            this.content.innerHTML = `
+                <div class="space-y-3">
+                    <input id="goal-name" type="text" placeholder="Goal Name (e.g. New House)" class="w-full">
+                    <input id="goal-cost" type="number" placeholder="Total Cost (KES)" class="w-full">
+                    <label class="block text-xs text-white/50">Target Date</label>
+                    <input id="goal-date" type="date" class="w-full">
+                    <select id="goal-type" class="w-full">
+                        <option value="short">Short Term</option>
+                        <option value="long">Long Term</option>
+                    </select>
+                    <button onclick="saveGoal()" class="w-full bg-purple-600 py-3 rounded-lg font-bold mt-4">Create Goal</button>
+                </div>
+            `;
+        },
+
+        renderInvGoalForm: function() {
+             this.title.innerText = "Investment Plan";
+             this.content.innerHTML = `
+                <div class="space-y-3">
+                    <input id="inv-name" type="text" placeholder="Name (e.g. Money Market)" class="w-full">
+                    <input id="inv-amount" type="number" placeholder="Principal Amount" class="w-full">
+                    <input id="inv-ret" type="number" placeholder="Expected Return Amount" class="w-full">
+                    <label class="block text-xs text-white/50">Maturity Date</label>
+                    <input id="inv-date" type="date" class="w-full">
+                    <select id="inv-risk" class="w-full">
+                        <option value="Low">Low Risk</option>
+                        <option value="Medium">Medium Risk</option>
+                        <option value="High">High Risk</option>
+                    </select>
+                    <button onclick="saveInvGoal()" class="w-full bg-purple-600 py-3 rounded-lg font-bold mt-4">Save Plan</button>
+                </div>
+             `;
+        },
+
+        renderDebtForm: function() {
+            this.title.innerText = "Record Liability";
+            this.content.innerHTML = `
+                <div class="space-y-3">
+                    <input id="debt-name" type="text" placeholder="Lender / Liability Name" class="w-full">
+                    <input id="debt-amount" type="number" placeholder="Total Amount Owed" class="w-full">
+                    <input id="debt-terms" type="text" placeholder="Terms (e.g. 5% interest)" class="w-full">
+                    <label class="block text-xs text-white/50">Expected Payoff Date</label>
+                    <input id="debt-date" type="date" class="w-full">
+                    <button onclick="saveDebt()" class="w-full bg-red-600 py-3 rounded-lg font-bold mt-4">Record Debt</button>
+                </div>
+            `;
+        }
+    };
+
+    // --- SAVERS ---
+    function saveIncome() {
+        db.income.push({
+            name: document.getElementById('new-inc-name').value,
+            amount: Number(document.getElementById('new-inc-amount').value),
+            cycle: document.getElementById('new-inc-cycle').value,
+            type: document.getElementById('new-inc-type').value,
+            active: true
+        });
+        saveDB(); modals.close();
+    }
+
+    function saveFixed() {
+        db.fixedExpenses.push({
+            name: document.getElementById('fix-name').value,
+            amount: Number(document.getElementById('fix-amount').value)
+        });
+        saveDB(); modals.close();
+    }
+
+    function deleteFixed(idx) {
+        db.fixedExpenses.splice(idx, 1);
+        saveDB(); modals.close();
+    }
+
+    function saveGoal() {
+        db.goals.push({
+            id: Date.now(),
+            name: document.getElementById('goal-name').value,
+            cost: Number(document.getElementById('goal-cost').value),
+            date: document.getElementById('goal-date').value,
+            type: document.getElementById('goal-type').value
+        });
+        saveDB(); modals.close();
+    }
+
+    function saveInvGoal() {
+        db.investments.push({
+            name: document.getElementById('inv-name').value,
+            amount: Number(document.getElementById('inv-amount').value),
+            returnAmount: Number(document.getElementById('inv-ret').value),
+            date: document.getElementById('inv-date').value,
+            risk: document.getElementById('inv-risk').value
+        });
+        saveDB(); modals.close();
+    }
+
+    function saveDebt() {
+        db.debts.push({
+            name: document.getElementById('debt-name').value,
+            amount: Number(document.getElementById('debt-amount').value),
+            terms: document.getElementById('debt-terms').value,
+            dueDate: document.getElementById('debt-date').value,
+            paidAmount: 0
+        });
+        saveDB(); modals.close();
+    }
+
+    // --- INIT ---
+    // router('income'); // (Keep your existing router call)
+    initSync(); // <--- REPLACE your old renderAll() or init with this
+    // Set default dates
+    const todayStr = new Date().toISOString().split('T')[0];
+    document.getElementById('exp-date').value = todayStr;
+    document.getElementById('money-in-date').value = todayStr;
+    document.getElementById('inv-biz-date').value = todayStr;
+    document.getElementById('roi-date').value = todayStr;
+    document.getElementById('sav-date').value = todayStr;
+
+</script>
+</body>
+</html>

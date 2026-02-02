@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Praise Family</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"/>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0f1115">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #0f1115; color: white; }
+        .card { transition: transform 0.2s; }
+        .card:active { transform: scale(0.98); }
+    </style>
+</head>
+<body class="h-screen flex flex-col items-center justify-center p-6">
+
+    <div class="text-center mb-10">
+        <div class="w-20 h-20 bg-gradient-to-br from-blue-500 to-purple-600 rounded-2xl mx-auto flex items-center justify-center shadow-lg mb-4">
+            <i class="fa-solid fa-house-chimney text-3xl text-white"></i>
+        </div>
+        <h1 class="text-3xl font-extrabold tracking-tight">Praise Family</h1>
+        <p class="text-gray-400 text-sm mt-1">Management System</p>
+    </div>
+
+    <div class="grid gap-4 w-full max-w-sm">
+        <a href="finances.html" class="card bg-[#1a1d23] border border-white/5 p-6 rounded-2xl flex items-center gap-4 hover:bg-[#20242c]">
+            <div class="w-12 h-12 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-500">
+                <i class="fa-solid fa-wallet text-xl"></i>
+            </div>
+            <div>
+                <h2 class="text-lg font-bold">Finances</h2>
+                <p class="text-xs text-gray-400">Income, Expenses & Goals</p>
+            </div>
+            <i class="fa-solid fa-chevron-right ml-auto text-gray-600"></i>
+        </a>
+
+        <a href="meals.html" class="card bg-[#1a1d23] border border-white/5 p-6 rounded-2xl flex items-center gap-4 hover:bg-[#20242c]">
+            <div class="w-12 h-12 rounded-full bg-orange-500/10 flex items-center justify-center text-orange-500">
+                <i class="fa-solid fa-utensils text-xl"></i>
+            </div>
+            <div>
+                <h2 class="text-lg font-bold">Meals & Shop</h2>
+                <p class="text-xs text-gray-400">Recipes, Pantry & Plans</p>
+            </div>
+            <i class="fa-solid fa-chevron-right ml-auto text-gray-600"></i>
+        </a>
+    </div>
+
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js');
+        }
+    </script>
+</body>
+</html>
